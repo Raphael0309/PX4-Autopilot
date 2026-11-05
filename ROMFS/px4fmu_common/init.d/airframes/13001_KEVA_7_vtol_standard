@@ -98,7 +98,8 @@ param set-default CA_ROTOR4_AX 1
 param set-default CA_ROTOR4_AY 0
 param set-default CA_ROTOR4_AZ 0
 param set-default CA_ROTOR4_CT 6.5
-param set-default CA_ROTOR4_KM 0.05
+# Pusher must not contribute yaw/roll torque to the allocator
+param set-default CA_ROTOR4_KM 0
 param set-default CA_ROTOR4_PX 0
 param set-default CA_ROTOR4_PY 0
 param set-default CA_ROTOR4_PZ 0
@@ -130,7 +131,19 @@ param set-default CBRK_VTOLARMING 0
 #################################################################################
 # Command related Configuration
 ##################################################################################
-param set-default COM_DLL_EXCEPT 1
+# Datalink loss failsafe: required by the automatic data sanitization
+# requirement (link loss -> Return within 5 s).
+#
+# NOTE: the production default branch sets COM_DLL_EXCEPT 1 (ignore datalink
+# loss in Mission mode) because most customers ask for it. That setting makes
+# a mission flight never enter RTL on link loss, which would mean the
+# sanitizer never arms. It is therefore cleared on this branch. Change it back
+# manually if a given customer wants the mission-mode exception instead.
+param set-default COM_DLL_EXCEPT 0
+param set-default COM_DL_LOSS_T 5
+param set-default NAV_DLL_ACT 2
+param set-default COM_FAIL_ACT_T 0
+
 param set-default COM_FLTMODE1 2
 param set-default COM_FLTMODE4 1
 param set-default COM_FLTMODE6 8
@@ -311,6 +324,8 @@ param set-default PWM_MAIN_FAIL2 -1
 param set-default PWM_MAIN_FAIL3 -1
 param set-default PWM_MAIN_FAIL5 -1
 
+# MAIN4 is intentionally unassigned: skipped because of a PWM resolution
+# issue on that channel, the servo is wired to MAIN5 instead.
 param set-default PWM_MAIN_FUNC1 201
 param set-default PWM_MAIN_FUNC2 202
 param set-default PWM_MAIN_FUNC3 105
@@ -353,9 +368,16 @@ param set-default RTL_TYPE 1
 param set-default SENS_EN_SDP3X 1
 
 #######################################################
-# System ID 13001 dy7_vtol_standard
+# Data sanitization (anti-capture)
+# Starts a countdown when datalink loss puts the vehicle into Return.
+# Logs and mission data are destroyed if power is not removed in time.
+# DSAN_DRYRUN stays enabled until bench validation is complete.
 ########################################################
-param set-default SYS_AUTOSTART 13001
+param set-default DSAN_EN 1
+param set-default DSAN_DELAY 60
+param set-default DSAN_CANCEL 1
+param set-default DSAN_SCOPE 7
+param set-default DSAN_DRYRUN 1
 
 ##########################################################
 # VTOL and Transition Configuration (Minimum Altitude need to be configured VT_FW_MIN_ALT)

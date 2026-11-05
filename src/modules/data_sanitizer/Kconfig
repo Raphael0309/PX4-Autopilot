@@ -1,0 +1,14 @@
+menuconfig MODULES_DATA_SANITIZER
+	bool "data_sanitizer"
+	default n
+	---help---
+		Enable support for the anti-capture data sanitization module.
+
+		Destroys flight logs and mission data on the SD card if the
+		vehicle is not powered down within a configured interval after
+		a datalink-loss Return. Parameters and calibration are stored
+		in FRAM and are not affected.
+
+		Strongly recommended to be used together with CONFIG_BOARD_CRYPTO
+		so that logs are encrypted at rest; destroying the wrapped key
+		is the only part of this feature that provides a hard guarantee.

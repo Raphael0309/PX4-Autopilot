@@ -598,6 +598,16 @@ else
 	unset RC_LOGGING
 
 	#
+	# Start the anti-capture data sanitizer.
+	# Started here (not from an airframe script) so that it runs regardless
+	# of which airframe is selected. Inert unless DSAN_EN is set.
+	#
+	if param greater -s DSAN_EN 0
+	then
+		data_sanitizer start
+	fi
+
+	#
 	# Set additional parameters and env variables for selected AUTOSTART.
 	#
 	if ! param compare SYS_AUTOSTART 0
