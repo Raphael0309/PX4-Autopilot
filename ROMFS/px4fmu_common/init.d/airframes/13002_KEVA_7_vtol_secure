@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# @name KEVA_7 Standard VTOL (Secure)
+#
+# @type Standard VTOL
+# @class VTOL
+#
+# @maintainer Raphael <raphael84@dyds.kr>
+#
+# @output Motor1 front-right motor
+# @output Motor2 rear-left motor
+# @output Motor3 front-left motor
+# @output Motor4 rear-right motor
+# @output Motor5 pusher motor
+# @output Servo1 singleservoaileron
+# @output Servo2 left tail
+# @output Servo3 right tail
+#
+# @board px4_fmu-v2 exclude
+# @board bitcraze_crazyflie exclude
+# @board holybro_kakutef7 exclude
+# @board thepeach_k1 exclude
+# @board thepeach_r1 exclude
+#
+################################################################################
+#
+# Secure variant of 13001_KEVA_7_vtol_standard.
+#
+# Identical airframe geometry, tuning and output mapping; the only differences
+# are the ones the automatic data sanitization requirement needs:
+#
+#   - datalink loss triggers Return after 5 s, in every flight mode
+#   - the data_sanitizer module is enabled
+#
+# Everything else is inherited, so airframe tuning only ever has to be done in
+# 13001 and both configurations stay in step. Select between them with
+# SYS_AUTOSTART (13001 = standard, 13002 = secure).
+#
+# param set-default overrides whatever the parent set: the last call wins
+# (parameters.cpp, param_set_default_value -> runtime_defaults.store).
+#
+################################################################################
+
+. ${R}etc/init.d/airframes/13001_KEVA_7_vtol_standard
+
+################################################################################
+# Datalink loss failsafe (overrides the parent)
+#
+# The parent sets COM_DLL_EXCEPT 1, which suppresses the datalink-loss failsafe
+# in Mission mode. With that in effect a mission flight never enters Return on
+# link loss and the sanitizer would never arm, so the exception is cleared here.
+################################################################################
+param set-default COM_DLL_EXCEPT 0
+param set-default COM_DL_LOSS_T 5
+param set-default NAV_DLL_ACT 2
+param set-default COM_FAIL_ACT_T 0
+
+################################################################################
+# Data sanitization (anti-capture)
+#
+# Starts a countdown when datalink loss puts the vehicle into Return. Flight
+# logs and mission data are destroyed if power is not removed within
+# DSAN_DELAY minutes. Parameters and calibration live in FRAM and are retained.
+#
+# DSAN_DRYRUN stays enabled until bench validation is complete. Nothing is
+# destroyed while it is set.
+################################################################################
+param set-default DSAN_EN 1
+param set-default DSAN_DELAY 60
+param set-default DSAN_CANCEL 1
+param set-default DSAN_SCOPE 7
+param set-default DSAN_DRYRUN 1

@@ -98,7 +98,8 @@ param set-default CA_ROTOR4_AX 1
 param set-default CA_ROTOR4_AY 0
 param set-default CA_ROTOR4_AZ 0
 param set-default CA_ROTOR4_CT 6.5
-param set-default CA_ROTOR4_KM 0.05
+# Pusher must not contribute yaw/roll torque to the allocator
+param set-default CA_ROTOR4_KM 0
 param set-default CA_ROTOR4_PX 0
 param set-default CA_ROTOR4_PY 0
 param set-default CA_ROTOR4_PZ 0
@@ -130,6 +131,9 @@ param set-default CBRK_VTOLARMING 0
 #################################################################################
 # Command related Configuration
 ##################################################################################
+# Ignore datalink loss in Mission mode. This is the production default most
+# customers ask for. See 13002_KEVA_7_vtol_secure for the variant that enables
+# the datalink-loss Return required by the data sanitization requirement.
 param set-default COM_DLL_EXCEPT 1
 param set-default COM_FLTMODE1 2
 param set-default COM_FLTMODE4 1
@@ -311,6 +315,8 @@ param set-default PWM_MAIN_FAIL2 -1
 param set-default PWM_MAIN_FAIL3 -1
 param set-default PWM_MAIN_FAIL5 -1
 
+# MAIN4 is intentionally unassigned: skipped because of a PWM resolution
+# issue on that channel, the servo is wired to MAIN5 instead.
 param set-default PWM_MAIN_FUNC1 201
 param set-default PWM_MAIN_FUNC2 202
 param set-default PWM_MAIN_FUNC3 105
@@ -351,11 +357,6 @@ param set-default RTL_TYPE 1
 # Sensor configuration (BASIC)
 ########################################################
 param set-default SENS_EN_SDP3X 1
-
-#######################################################
-# System ID 13001 dy7_vtol_standard
-########################################################
-param set-default SYS_AUTOSTART 13001
 
 ##########################################################
 # VTOL and Transition Configuration (Minimum Altitude need to be configured VT_FW_MIN_ALT)

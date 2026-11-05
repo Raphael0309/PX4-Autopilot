@@ -130,6 +130,7 @@ if(CONFIG_MODULES_VTOL_ATT_CONTROL)
 		# [13000, 13999] VTOL
 		13000_generic_vtol_standard
 		13001_KEVA_7_vtol_standard
+		13002_KEVA_7_vtol_secure
 		13100_generic_vtol_tiltrotor
 		13030_generic_vtol_quad_tiltrotor
 		13200_generic_vtol_tailsitter

@@ -1,0 +1,98 @@
+module_name: Data Sanitizer
+
+parameters:
+    - group: Data Sanitizer
+      definitions:
+
+        DSAN_EN:
+            description:
+                short: Enable automatic data sanitization
+                long: |
+                    Master enable for the anti-capture data sanitization feature.
+                    When enabled, loss of the GCS datalink that results in an
+                    automatic Return (RTL) starts a countdown. If the vehicle is
+                    not powered down before the countdown expires, flight logs
+                    and mission data on the SD card are destroyed.
+            type: int32
+            min: 0
+            max: 1
+            default: 0
+            reboot_required: true
+
+        DSAN_DELAY:
+            description:
+                short: Delay from RTL entry to sanitization
+                long: |
+                    Time from datalink-loss RTL entry until sanitization runs.
+                    The timer is monotonic and is NOT persisted across a power
+                    cycle: removing power before expiry preserves the data.
+            type: int32
+            unit: min
+            min: 1
+            max: 240
+            default: 60
+
+        DSAN_CANCEL:
+            description:
+                short: Cancel timer when the datalink is restored
+                long: |
+                    0: the countdown continues even if the GCS link comes back.
+                    1: the countdown is cancelled when the link is restored
+                       (link-restored is judged by COM_DL_REG_T).
+            type: int32
+            min: 0
+            max: 1
+            default: 1
+
+        DSAN_SCOPE:
+            description:
+                short: Sanitization scope bitmask
+                long: |
+                    Bit 0: encrypted/plain flight logs under /fs/microsd/log
+                    Bit 1: dataman store (mission, geofence, rally points)
+                    Bit 2: remaining SD card files (bootlog, hardfault, etc.)
+                    Bit 3: raw block-device overwrite of the whole SD card
+                           (Phase 2, slow, destroys the filesystem)
+            type: bitmask
+            bit:
+                0: Flight logs
+                1: Mission / dataman
+                2: Other SD files
+                3: Raw block overwrite
+            min: 0
+            max: 15
+            default: 7
+
+        DSAN_DRYRUN:
+            description:
+                short: Dry run (no data is destroyed)
+                long: |
+                    1: run the full state machine and report every file that
+                       would be destroyed, but do not modify anything.
+                    Use this for all ground and SITL testing.
+            type: int32
+            min: 0
+            max: 1
+            default: 1
+
+        DSAN_WIPE_CNT:
+            description:
+                short: Number of sanitization events (audit record)
+                long: |
+                    Incremented and saved to parameter storage each time
+                    sanitization runs. Stored in FRAM, so it survives the SD
+                    card being erased. Not intended to be set by the user.
+            type: int32
+            min: 0
+            default: 0
+
+        DSAN_WIPE_TS:
+            description:
+                short: Timestamp of last sanitization (audit record)
+                long: |
+                    GPS UTC time (seconds since epoch) of the last sanitization
+                    event, or 0 if GPS time was unavailable. Stored in FRAM.
+                    Not intended to be set by the user.
+            type: int32
+            min: 0
+            default: 0
