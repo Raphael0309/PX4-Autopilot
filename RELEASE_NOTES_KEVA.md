@@ -12,9 +12,11 @@ upstream PX4의 릴리즈 노트가 아닙니다.
 | 기준 PX4 | v1.16.2 |
 | 대상 보드 | px4_fmu-v5 (추후 fmu-v6x-rt 이전 예정) |
 | 브랜치 | `dy7-data-sanitizer` |
-| 커밋 | `878bccb` |
+| 커밋 | `874ec4f` |
+| 태그 | `v1.16.2-1.0.0` (PX4 1.16.2 / Vendor 1.0.0) |
 | 빌드 검증 | 완료 (2026-11-05, `px4_fmu-v5_default`) |
 | 플래시 사용 | FLASH_AXIM 1,939,012 B / 2,016 KB — **93.93%** |
+| 통합 검증 | 완료 (실기체 FMU-v5, 2026-11-05) |
 
 ### 배경
 
@@ -128,7 +130,28 @@ ls build/px4_fmu-v5_default/etc/init.d/airframes/ | grep 1300
 grep -A3 "13002" build/px4_fmu-v5_default/etc/init.d/rc.autostart
 ```
 
+### 통합 검증 결과 (2026-11-05, 실기체 FMU-v5)
+
+| 확인 항목 | 결과 |
+|---|---|
+| 빌드 `px4_fmu-v5_default` | 성공 |
+| 버전 (`ver all`) | PX4 1.16.2 / Vendor 1.0.0 |
+| ROMFS 13000·13001·13002 포함 | 확인 |
+| `rc.autostart` 13002 블록 생성 | 확인 |
+| 13002 → `data_sanitizer status` | `IDLE`, dry run 1, scope 0x07 |
+| 13002 → `DSAN_EN` | 1 |
+| 13002 → `COM_DLL_EXCEPT` | 0 (13001의 1을 오버라이드) |
+| 13002 → `NAV_DLL_ACT` | 2 |
+| 13001 → `data_sanitizer status` | `not running` |
+| 13001 → `COM_DLL_EXCEPT` | 1 (원래 값으로 복귀) |
+
+13001·13002를 오가며 양방향으로 확인했습니다. 상속 구조가 설계대로 동작하며,
+13001로 운용하는 기존 고객 펌웨어에는 영향이 없습니다.
+
 ### 기능 시험 (SITL → 벤치 → 비행 순)
+
+아래는 아직 수행하지 않은 항목입니다. 지상 disarm 상태에서는 RTL로 진입하지
+않아 트리거 조건이 성립하지 않으므로, 상태 머신 검증은 SITL에서 해야 합니다.
 
 1. **SITL, dry run** — `DSAN_DELAY 1`, `DSAN_DRYRUN 1`. GCS 연결을 끊어 RTL을
    유발하고 `data_sanitizer status` 로 카운트다운 확인. 콘솔에
@@ -209,6 +232,8 @@ FMU-v6X-RT(i.MX RT1176)로 이전하면 이 제약은 해소됩니다.
 ## 향후 작업
 
 - [x] `make px4_fmu-v5_default` 빌드 검증 (2026-11-05 완료)
+- [x] 실기체 통합 검증 — 모듈 기동, 13001/13002 오버라이드 양방향 (2026-11-05 완료)
+- [ ] SITL 상태 머신 검증 — 트리거·취소·카운트다운 (SITL용 airframe 필요)
 - [ ] 불필요 모듈 비활성화로 플래시 확보 (현재 93.93%)
 - [ ] 암호화 로깅 적용 — `boards/px4/fmu-v5/cryptotest.px4board` 참고,
       `CONFIG_BOARD_CRYPTO` / `CONFIG_DRIVERS_STUB_KEYSTORE` /
@@ -227,5 +252,5 @@ FMU-v6X-RT(i.MX RT1176)로 이전하면 이 제약은 해소됩니다.
 
 | 날짜 | 커밋 | 내용 |
 |---|---|---|
-| 2026-11-05 | `878bccb` | 데이터 소거 모듈, 13002 보안 airframe, 13001 정리 |
+| 2026-11-05 | `874ec4f` | `v1.16.2-1.0.0` — 데이터 소거 모듈, 13002 보안 airframe, 13001 정리. 빌드·통합 검증 완료 |
 | 2026-10-27 | `2a0798f` | KEVA_7 airframe(13001) 최초 작성, FMU-v5 빌드·포팅 |
