@@ -22,6 +22,9 @@
 # @board thepeach_k1 exclude
 # @board thepeach_r1 exclude
 #
+
+. ${R}etc/init.d/airframes/13001_KEVA_7_vtol_standard
+
 ################################################################################
 #
 # Secure variant of 13001_KEVA_7_vtol_standard.
@@ -39,9 +42,13 @@
 # param set-default overrides whatever the parent set: the last call wins
 # (parameters.cpp, param_set_default_value -> runtime_defaults.store).
 #
+# EDITOR WARNING: keep this block below the first non-comment line. In the
+# header block, Tools/px4airframes/srcparser.py treats a comment line that is
+# not a @tag as a continuation of the previous tag. @board and @output are
+# stored outside the tag dict, so any such line after them raises
+# KeyError: 'board'. Only bare "#" lines are safe there.
+#
 ################################################################################
-
-. ${R}etc/init.d/airframes/13001_KEVA_7_vtol_standard
 
 ################################################################################
 # Datalink loss failsafe (overrides the parent)
