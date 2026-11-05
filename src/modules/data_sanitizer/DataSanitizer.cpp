@@ -30,6 +30,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+/* _s / _ms / _us literals live in this namespace (drv_hrt.h). */
+using namespace time_literals;
+
 /* Weak reference to the logger module entry point. Declared weak so that a
  * build with CONFIG_MODULES_LOGGER=n still links. VEHICLE_CMD_LOGGING_STOP
  * only stops the MAVLink backend, so stopping SD logging needs this. */
@@ -478,9 +481,13 @@ DataSanitizer::stop_logger()
 	cmd.timestamp = hrt_absolute_time();
 	_vehicle_command_pub.publish(cmd);
 
-	if (logger_main != nullptr) {
+	/* Held in a pointer variable rather than testing the symbol directly,
+	 * so -Waddress has nothing to complain about under -Werror. */
+	int (*logger_entry)(int, char **) = logger_main;
+
+	if (logger_entry != nullptr) {
 		const char *argv[] = {"logger", "stop", nullptr};
-		logger_main(2, (char **)argv);
+		logger_entry(2, (char **)argv);
 	}
 }
 
@@ -541,11 +548,17 @@ int
 DataSanitizer::task_spawn(int argc, char *argv[])
 {
 	/* Own task at reduced priority: this module does blocking file I/O and
-	 * must never run on a work queue shared with the flight stack. */
+	 * must never run on a work queue shared with the flight stack.
+	 *
+	 * Stack sizing: the deepest path is
+	 *   run -> update_state -> wipe_* -> overwrite_and_unlink
+	 *       -> shred_file_contents (512 B buffer)
+	 * plus whatever the NuttX FAT layer uses on the caller's stack. 2 kB
+	 * was too tight for that; 4 kB leaves headroom. */
 	_task_id = px4_task_spawn_cmd("data_sanitizer",
 				      SCHED_DEFAULT,
 				      SCHED_PRIORITY_DEFAULT - 30,
-				      2048,
+				      4000,
 				      (px4_main_t)&run_trampoline,
 				      (char *const *)argv);
 
@@ -583,6 +596,8 @@ DataSanitizer::print_status()
 	PX4_INFO("scope:    0x%02x", (unsigned)_param_dsan_scope.get());
 
 	if (_state == State::ARMED_TIMER) {
+		PX4_INFO("armed by GCS link-loss event #%u", (unsigned)_trigger_lost_counter);
+
 		const int64_t remaining_s =
 			((int64_t)_param_dsan_delay.get() * 60) -
 			(int64_t)(hrt_elapsed_time(&_timer_start) / 1000000ULL);
