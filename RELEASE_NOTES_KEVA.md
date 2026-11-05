@@ -13,7 +13,8 @@ upstream PX4의 릴리즈 노트가 아닙니다.
 | 대상 보드 | px4_fmu-v5 (추후 fmu-v6x-rt 이전 예정) |
 | 브랜치 | `dy7-data-sanitizer` |
 | 커밋 | `878bccb` |
-| 빌드 검증 | **미완료** — 아래 "검증 절차" 참조 |
+| 빌드 검증 | 완료 (2026-11-05, `px4_fmu-v5_default`) |
+| 플래시 사용 | FLASH_AXIM 1,939,012 B / 2,016 KB — **93.93%** |
 
 ### 배경
 
@@ -123,7 +124,8 @@ make px4_fmu-v5_default
 ROMFS 반영 확인:
 
 ```bash
-grep -A3 "13002" build/px4_fmu-v5_default/genromfs/px4fmu_common/init.d/rc.autostart
+ls build/px4_fmu-v5_default/etc/init.d/airframes/ | grep 1300
+grep -A3 "13002" build/px4_fmu-v5_default/etc/init.d/rc.autostart
 ```
 
 ### 기능 시험 (SITL → 벤치 → 비행 순)
@@ -179,15 +181,35 @@ erasure)"** 로 기술하고 한계를 명시해야 합니다. 제3자 검증 �
 습득한 쪽이 즉시 전원을 차단하면 소거가 일어나지 않습니다. 고객이 이 점을
 인지하고 수용한 상태입니다(아군 회수 시 전원 차단 전제).
 
-### 빌드 미검증
+### 플래시 여유 부족
 
-이 커밋은 ARM 툴체인 환경에서 컴파일 검증되지 않았습니다.
+`px4_fmu-v5_default` 빌드가 FLASH_AXIM를 93.93% 사용합니다(약 125KB 여유).
+
+**암호화 로깅을 추가할 공간이 부족할 가능성이 높습니다.** PX4 문서도 crypto가
+플래시를 많이 쓰며 다수 빌드가 이미 최대 용량에 근접해 있다고 명시합니다.
+암호화 로깅은 소거 기능의 하드 보증을 담당하므로 포기하기 어렵습니다.
+
+VTOL 전용 기체이므로 아래 모듈은 `boards/px4/fmu-v5/default.px4board` 에서
+꺼서 용량을 확보할 수 있습니다.
+
+```
+CONFIG_MODULES_ROVER_DIFFERENTIAL=n
+CONFIG_MODULES_ROVER_ACKERMANN=n
+CONFIG_MODULES_ROVER_MECANUM=n
+CONFIG_MODULES_AIRSHIP_ATT_CONTROL=n
+CONFIG_MODULES_UUV_ATT_CONTROL=n
+CONFIG_MODULES_UUV_POS_CONTROL=n
+CONFIG_MODULES_SIMULATION_SIMULATOR_SIH=n
+```
+
+FMU-v6X-RT(i.MX RT1176)로 이전하면 이 제약은 해소됩니다.
 
 ---
 
 ## 향후 작업
 
-- [ ] `make px4_fmu-v5_default` 빌드 검증
+- [x] `make px4_fmu-v5_default` 빌드 검증 (2026-11-05 완료)
+- [ ] 불필요 모듈 비활성화로 플래시 확보 (현재 93.93%)
 - [ ] 암호화 로깅 적용 — `boards/px4/fmu-v5/cryptotest.px4board` 참고,
       `CONFIG_BOARD_CRYPTO` / `CONFIG_DRIVERS_STUB_KEYSTORE` /
       `CONFIG_DRIVERS_SW_CRYPTO`, 사내 RSA2048 키 생성 및 관리 절차 수립
