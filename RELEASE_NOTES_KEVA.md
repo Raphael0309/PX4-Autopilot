@@ -5,6 +5,72 @@ upstream PX4의 릴리즈 노트가 아닙니다.
 
 ---
 
+## 2026-12-01 — VTOL 전용 특화 (1차): 비 VTOL 모듈 비활성화
+
+| 항목 | 값 |
+|---|---|
+| 기준 PX4 | v1.16.2 |
+| 대상 보드 | px4_fmu-v5 |
+| 브랜치 | `dy7-data-sanitizer` |
+| 빌드 검증 | **미완료** — WSL에서 `make px4_fmu-v5_default` 필요 |
+
+### 배경
+
+KEVA 기체는 VTOL 전용이며, 커스텀 GCS의 Airframe 화면에도 KEVA 기체만 노출하는
+방향으로 결정되었습니다. 또한 암호화 로깅 적용을 위한 플래시 여유가 필요합니다
+(직전 빌드 93.93%).
+
+### 변경 사항
+
+`boards/px4/fmu-v5/default.px4board` 에서 아래 네 항목을 제거했습니다.
+
+```
+CONFIG_MODULES_ROVER_POS_CONTROL
+CONFIG_MODULES_UUV_ATT_CONTROL
+CONFIG_MODULES_UUV_POS_CONTROL
+CONFIG_MODULES_SIMULATION_SIMULATOR_SIH
+```
+
+네 항목의 Kconfig 기본값은 모두 `n` 이므로 줄 삭제가 곧 비활성화이며,
+`make px4_fmu-v5_default boardconfig` 로 재저장해도 유지됩니다.
+
+`CONFIG_MODULES_SIMULATION_SIMULATOR_SIH` 는 Kconfig에서 아래 네 모듈을
+`select` 하므로 함께 빠집니다.
+
+```
+MODULES_SIMULATION_PWM_OUT_SIM
+MODULES_SIMULATION_SENSOR_BARO_SIM
+MODULES_SIMULATION_SENSOR_GPS_SIM
+MODULES_SIMULATION_SENSOR_MAG_SIM
+```
+
+제거되는 모듈 8종, ROMFS에서 함께 빠지는 airframe 11종:
+
+| 가드 | 제외되는 airframe |
+|---|---|
+| `ROVER_POS_CONTROL` | 59000, 59001 |
+| `UUV_ATT_CONTROL` | 60000, 60001, 60002 |
+| `SIMULATION_PWM_OUT_SIM` | 1001, 1002, 1100, 1101, 1102, 1103 (HIL/SIH) |
+
+### 영향 및 주의
+
+- **HITL·SIH 벤치 시험이 불가능해집니다.** 비행제어기만으로 모의 비행하는 용도가
+  필요해지면 `CONFIG_MODULES_SIMULATION_SIMULATOR_SIH` 를 다시 켜야 합니다.
+  SITL(`px4_sitl_default`)은 별도 보드 설정이므로 영향이 없습니다.
+- `rc.vehicle_setup` 의 rover/uuv/airship 분기는 `$VEHICLE_TYPE` 기준이고 해당
+  airframe이 ROMFS에서 빠지므로 분기에 진입하지 않습니다. `rc.rover_apps` 등
+  스크립트 파일 자체는 ROMFS에 남습니다(수백 바이트, 차후 정리 대상).
+- VTOL generic airframe(13000/13030/13100/13200)은 **의도적으로 유지**합니다.
+  실기체 벤치 비교 기준 및 신규 airframe 작성 시 부모 템플릿으로 필요합니다.
+  단 이 때문에 `airframes.xml` 에 비 KEVA 기체가 포함되므로, GCS 번들용 XML은
+  추출 단계에서 필터링해야 합니다(Phase 2-1).
+- `CONFIG_BOARD_CONSTRAINED_FLASH` 는 **켜지 않습니다.** 켜면 ROMFS 임베드
+  메타데이터가 빠지고 `component_general.json` 의 URI가 PX4 공용 AWS S3로
+  폴백되는데, 포크 펌웨어 파일은 거기에 없습니다. GCS에서 `DSAN_*` 파라미터
+  메타데이터가 깨지고, 야전 장비가 외부망으로 나가려 하는 문제가 생깁니다.
+
+---
+
 ## 2026-11-05 — 데이터 자동 소거 기능 및 보안 airframe 추가
 
 | 항목 | 값 |
@@ -234,17 +300,23 @@ FMU-v6X-RT(i.MX RT1176)로 이전하면 이 제약은 해소됩니다.
 - [x] `make px4_fmu-v5_default` 빌드 검증 (2026-11-05 완료)
 - [x] 실기체 통합 검증 — 모듈 기동, 13001/13002 오버라이드 양방향 (2026-11-05 완료)
 - [ ] SITL 상태 머신 검증 — 트리거·취소·카운트다운 (SITL용 airframe 필요)
-- [ ] 불필요 모듈 비활성화로 플래시 확보 (현재 93.93%)
+- [x] 비 VTOL 모듈 비활성화 (ROVER/UUV/SIH, 2026-12-01) — 빌드 검증 대기
+- [ ] 위 변경 후 플래시 사용률 재측정 (직전 93.93%)
 - [ ] 암호화 로깅 적용 — `boards/px4/fmu-v5/cryptotest.px4board` 참고,
       `CONFIG_BOARD_CRYPTO` / `CONFIG_DRIVERS_STUB_KEYSTORE` /
       `CONFIG_DRIVERS_SW_CRYPTO`, 사내 RSA2048 키 생성 및 관리 절차 수립
-- [ ] `mavlink_log_critical()` 및 PX4 event ID 추가 (현재 `PX4_INFO` 만)
+- [ ] PX4 event ID 등록으로 소거 이벤트를 GCS에 전달 (현재 `PX4_INFO` 만이라
+      GCS로 아무것도 가지 않음). 육군 감사 로그 요구사항과 직결되며 커스텀 GCS
+      쪽 표시·기록 작업의 선행 조건
 - [ ] `/dev/mmcsd0` 노드명 실기체 확인
 - [ ] 세션 대칭키를 SD가 아닌 내장 플래시에 저장하는 강화 설계 검토
 - [ ] FMU-v6X-RT 이전 시: `cryptotest.px4board` 를 해당 보드로 복사, 블록
       디바이스 노드명 재확인. 모듈 코드 자체에는 STM32 의존성 없음.
       i.MX RT1176은 플래시가 넉넉해 crypto 용량 문제는 해소될 전망
 - [ ] 암호화 모듈 포함 시 수출 통제 분류 확인 (대상 시장별)
+- [ ] GCS 번들용 `airframes.xml` 추출 파이프라인 — `make airframe_metadata` 결과를
+      KEVA 기체만으로 필터링해 커스텀 QGC의 `custom.qrc` 에서 오버라이드 (Phase 2-1)
+- [ ] 15kg급 airframe 추가 — ID 확정 후 GCS 메타데이터 재생성 필요
 
 ---
 
@@ -252,5 +324,6 @@ FMU-v6X-RT(i.MX RT1176)로 이전하면 이 제약은 해소됩니다.
 
 | 날짜 | 커밋 | 내용 |
 |---|---|---|
+| 2026-12-01 | (이 커밋) | VTOL 전용 특화 1차 — 비 VTOL 모듈 8종·airframe 11종 제외 |
 | 2026-11-05 | `874ec4f` | `v1.16.2-1.0.0` — 데이터 소거 모듈, 13002 보안 airframe, 13001 정리. 빌드·통합 검증 완료 |
 | 2026-10-27 | `2a0798f` | KEVA_7 airframe(13001) 최초 작성, FMU-v5 빌드·포팅 |
